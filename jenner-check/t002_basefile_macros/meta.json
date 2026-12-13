@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_basefile_macros",
+  "source_file": "Basefile Code/2 BasefileMacros.sas",
+  "source_blob_sha": "2cc880cae3eef3015040ee5f80d6c0d3eafc6af2",
+  "source_commit": "c38321fe1ff645d70863026ad1f798b73553f215",
+  "notes": "Rename, RenameSuffix and KeepVar macros called on a small SIH-style rename list; one non-ASCII byte in a comment replaced by an apostrophe"
+}

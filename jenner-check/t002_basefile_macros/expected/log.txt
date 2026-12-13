@@ -1,0 +1,150 @@
+1          options obs=100; /* cap input rows for the captured run */
+NOTE: Option OBS changed to 100.
+2
+3
+4          **************************************************************************************
+5          * Program:      BasefileMacros.sas                                                   *
+6          * Description:  This program creates generic macros for use throughout the basefiles *
+7          *               modules.                                                             *
+8          **************************************************************************************;
+9
+10         **************************************************************************************
+11         *     Define macro 'KeepVar' used to keep required variables                         *
+12         **************************************************************************************;
+13
+14         *   Define the macro 'KeepVar' which serves the purpose of writing a list of variable names to be kept.
+15             The macro arguments are:
+16             'VarList'  - This is the name of the variable list containing the variables to be kept
+17             'SkipNum'  - This defines the number of variables to skip in the loop to account for other variables
+18                          or words (e.g. labels) contained in the list ;
+19
+20         %MACRO KeepVar( VarList , SkipNum ) ;
+21
+22             %* Define number of variables in list ;
+23             %LET NumVars = %SYSFUNC( COUNTW( &VarList ) ) ;
+24
+25             %* Select each variable that needs to be kept ;
+26             %DO i = 1 %TO &NumVars %BY &SkipNum ;
+27
+28                 %SCAN( &VarList , &i , - )
+29
+30             %END ;
+31
+32         %MEND KeepVar ;
+33
+34
+35         **************************************************************************************
+36         *     Define macro 'Rename' to write the renaming code in ReadSIH                    *
+37         **************************************************************************************;
+38
+39         *   Define the macro 'Rename' which serves the purpose of writing the text required in the data step to
+40             rename the variables from their old names to their new names.
+41             The four macro arguments are:
+42             'NameList' - Defines the input variable list that will be renamed
+43             'StartPos' - Defines the starting position of the list - for example, 1 will keep all the names in the
+44                          first column of a list
+45             'SkipNum'  - Defines the number of variables to skip in the loop to account for other variables or words
+46                          (e.g. labels) defined in the list
+47             'Suffix'   - Attaches a suffix to the end of the new variable name ;
+48
+49         %MACRO Rename( NameList , StartPos , SkipNum ) ;
+50
+51             %LET NumVars = %SYSFUNC ( COUNTW ( &NameList ) ) ;
+52
+53             %DO i = &StartPos %TO &NumVars %BY &SkipNum ;
+54
+55                 %* Select SIH name ;
+56                 %LET SihName = %SCAN( &NameList , &i , - ) ;
+57
+58                 %* Select CAPITA name ;
+59                 %LET CapitaName = %SCAN( &NameList , %EVAL( &i + 1 ) , - ) ;
+60
+61                 %* Remove blanks from CAPITA name ;
+62                 %LET CapitaName = %SYSFUNC( STRIP( &CapitaName ) ) ;
+63
+64                 %* Write rename pair ;
+65                 &SihName = &CapitaName
+66
+67             %END ;
+68
+69         %MEND Rename ;
+70
+71
+72         **************************************************************************************
+73         *     Define macro 'RenameSuffix' to replace the p suffix with r,s,1-5               *
+74         **************************************************************************************;
+75
+76         %MACRO RenameSuffix( NameList , StartPos , SkipNum , Suffix ) ;
+77
+78             %LET NumVars = %SYSFUNC( COUNTW( &NameList ) ) ;
+79
+80             %DO i = &StartPos %TO &NumVars %BY &SkipNum ;
+81
+82                 %* Select CAPITA name ;
+83                 %LET CapitaName = %SCAN( &NameList , %EVAL( &i ) , - ) ;
+84
+85                 %* Remove the p suffix from the CAPITA name ;
+86                 %LET CapitaNameNoSuff = %SUBSTR( &CapitaName , 1 , %LENGTH ( &CapitaName ) - 1 ) ;
+87
+88                 %* Write rename pair to attach the r,s,1-5 suffix instead ;
+89                 &CapitaName = &CapitaNameNoSuff.&Suffix
+90
+91             %END ;
+92
+93         %MEND RenameSuffix ;
+94
+95
+96         /* Caller: a small SIH-style list of alternating "SIH name - CAPITA name" entries */
+97         %LET NameList = Age-AgeP-Sex-SexP-Hhinc-HhIncP-Wkhrs-WkHrsP ;
+98
+99         DATA Sih ;
+100            INPUT Age Sex Hhinc Wkhrs ;
+101            DATALINES ;
+106        ;
+107        RUN ;
+
+NOTE: The data set WORK.SIH has 4 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+108
+109        DATA Person ;
+110            SET Sih ;
+111            RENAME %Rename( &NameList , 1 , 2 ) ;
+112        RUN ;
+
+NOTE: There were 4 observations read from the data set WORK.SIH.
+NOTE: The data set WORK.PERSON has 4 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+113
+114        DATA PersonRef ;
+115            SET Person ;
+116            RENAME %RenameSuffix( &NameList , 2 , 2 , r ) ;
+117        RUN ;
+
+NOTE: There were 4 observations read from the data set WORK.PERSON.
+NOTE: The data set WORK.PERSONREF has 4 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+118
+119        %PUT Kept variables: %KeepVar( &NameList , 2 ) ;
+120
+121        PROC PRINT DATA = PersonRef NOOBS ;
+122        RUN ;
+Kept variables: Age Sex Hhinc Wkhrs
+
+NOTE: There were 4 observations read from the data set WORK.PERSONREF.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

@@ -1,0 +1,22 @@
+{
+  "_captured_at": "2026-12-13T09:14:01.113076Z",
+  "_captured_run_id": "r_646f4f07157543acba60a5057fda8904",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.PARAMS has 1 observations and 12 variables.",
+    "NOTE: The data set WORK.PERSON has 8 observations and 2 variables.",
+    "NOTE: The data set WORK.TAXCALC has 8 observations and 5 variables."
+  ],
+  "log_does_not_contain": [
+    "[JENNER-ERROR",
+    "ERROR: The ",
+    "ERROR: No matching",
+    "ERROR 180-322",
+    "ERROR 79-322"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
