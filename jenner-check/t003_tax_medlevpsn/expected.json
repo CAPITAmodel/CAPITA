@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-12-13T09:14:01.114383Z",
+  "_captured_run_id": "r_6d8ebecb3c674eaca91fa8421dcd6e14",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.PARAMS has 1 observations and 4 variables.",
+    "NOTE: The data set WORK.PERSON has 6 observations and 5 variables.",
+    "NOTE: The data set WORK.MEDLEV has 6 observations and 7 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "bundle": "t003_tax_medlevpsn",
+  "source_file": "Policy Modules/11 Tax.sas",
+  "source_blob_sha": "b73960f95a25432fa54c49975866dea36ea7cb63",
+  "source_commit": "c38321fe1ff645d70863026ad1f798b73553f215",
+  "notes": "MedLevPsn macro called for reference and spouse on six rows; minoperator set in autoexec as the RunCapita programs do"
+}

@@ -1,0 +1,12 @@
+                                                   The Jenner System               09:13 Sunday, December 13, 2026     1
+
+                          Person     Tax      Tax     MedLev      MedLev        Med       Med
+                            Id      IncAr    IncAs    Typer       Types        LevAr     LevAs
+
+                             1      15000    10000                                .         .
+                             2      22398    30000                STANDARD        .      600.0
+                             3      24000    24000    STANDARD    STANDARD     160.2     160.2
+                             4      80000    45000    STANDARD    STANDARD    1600.0     900.0
+                             5      30000    28000                STANDARD        .      560.0
+                             6      40000    90000    SENIOR      STANDARD     458.2    1800.0
+

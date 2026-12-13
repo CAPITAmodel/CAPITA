@@ -1,0 +1,120 @@
+1          options obs=100; /* cap input rows for the captured run */
+NOTE: Option OBS changed to 100.
+2          options minoperator; /* as set in the RunCapita programs */
+3
+4          /* CAPITA Policy Modules/11 Tax.sas, macro MedLevPsn */
+5          %MACRO MedLevPsn( psn ) ;
+6
+7              * Assign person level flag and relevant parameters - for non-SAPTO or SAPTO person (Sec 7 of the MLA 1986) ;
+8
+9              %IF &psn IN ( r , s ) %THEN %DO ;       * For reference or spouse ;
+10
+11                 * Non-SAPTO person ;
+12
+13                 IF SaptoA&psn <= 0 THEN DO ;
+14
+15                     * Assign Threshold Amount is the effective tax free threshold ;
+16                     MedLevThr1Psn&psn = MedLevSingThr ;
+17
+18                     * Assign Phase-In Limit. It is derived from the Threshold Amount (Medicare levy is levied at the full rate after this point) ;
+19                     MedLevThr2Psn&psn = MedLevShdInRate * MedLevThr1Psn&psn / ( MedLevShdInRate - MedLevRate ) ;
+20
+21                     * Assign person level Medicare levy liability flag. Person level liability may be modified by family level reduction ;
+22                     IF TaxIncA&psn > MedLevThr1Psn&psn THEN MedLevType&psn = 'STANDARD' ;
+23
+24                 END ;
+25
+26                 * SAPTO person ;
+27
+28                 ELSE IF SaptoA&psn > 0 THEN DO ;
+29
+30                     * Assign Threshold Amount ;
+31                     MedLevThr1Psn&psn = MedLevSaptoThr ;
+32
+33                     * Assign Phase-In Limit. It is derived from the Threshold Amount (Medicare levy is levied at the full rate after this point) ;
+34                     MedLevThr2Psn&psn = MedLevShdInRate * MedLevThr1Psn&psn / ( MedLevShdInRate - MedLevRate ) ;
+35
+36                     * Assign person level Medicare levy liability flag. Person level liability may be modified by family level reduction ;
+37                     IF TaxIncA&psn > MedLevThr1Psn&psn THEN MedLevType&psn = 'SENIOR' ;
+38
+39                 END ;
+40
+41             %END ;
+42
+43             %ELSE %IF &psn IN ( 1 , 2 , 3 , 4 ) %THEN %DO ;       * For dependants ;
+44
+45                 * Assign Threshold Amount is the effective tax free threshold ;
+46                 MedLevThr1Psn&psn = MedLevSingThr ;
+47
+48                 * Assign Phase-In Limit. It is derived from the Threshold Amount (Medicare levy is levied at the full rate after this point) ;
+49                 MedLevThr2Psn&psn = MedLevShdInRate * MedLevThr1Psn&psn / ( MedLevShdInRate - MedLevRate ) ;
+50
+51                 * Assign person level Medicare levy liability flag. Person level liability may be modified by family level reduction ;
+52                 IF TaxIncA&psn > MedLevThr1Psn&psn THEN MedLevType&psn = 'STANDARD' ;
+53
+54             %END ;
+55
+56             * Calculate the Medicare levy amount at the person level ;
+57             IF MedLevType&psn IN ( 'STANDARD' , 'SENIOR' ) THEN DO ;
+58
+59                 IF TaxIncA&psn <= MedLevThr2Psn&psn THEN MedLevA&psn = MedLevShdInRate * ( TaxIncA&psn - MedLevThr1Psn&psn ) ;
+60
+61                 ELSE IF TaxIncA&psn > MedLevThr2Psn&psn THEN MedLevA&psn = MedLevRate * TaxIncA&psn ;
+62
+63             END ;
+64
+65         %MEND MedLevPsn ;
+66
+67         /* Caller: reference (r) and spouse (s) Medicare levy for a handful of taxable incomes, one of them a SAPTO recipient */
+68         DATA Params ;
+69             MedLevSingThr = 22398 ; MedLevSaptoThr = 35418 ;
+70             MedLevShdInRate = 0.1 ; MedLevRate = 0.02 ;
+71         RUN ;
+
+NOTE: The data set WORK.PARAMS has 1 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+72
+73         DATA Person ;
+74             INPUT PersonId TaxIncAr SaptoAr TaxIncAs SaptoAs ;
+75             DATALINES ;
+82         ;
+83         RUN ;
+
+NOTE: The data set WORK.PERSON has 6 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+84
+85         DATA MedLev ;
+86             IF _N_ = 1 THEN SET Params ;
+87             SET Person ;
+88             LENGTH MedLevTyper MedLevTypes $ 8 ;
+89             %MedLevPsn( r )
+90             %MedLevPsn( s )
+91             KEEP PersonId TaxIncAr MedLevTyper MedLevAr TaxIncAs MedLevTypes MedLevAs ;
+92         RUN ;
+
+NOTE: There were 6 observations read from the data set WORK.PERSON.
+NOTE: There were 1 observations read from the data set WORK.PARAMS.
+NOTE: The data set WORK.MEDLEV has 6 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+93
+94         PROC PRINT DATA = MedLev NOOBS ;
+95         RUN ;
+
+NOTE: There were 6 observations read from the data set WORK.MEDLEV.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

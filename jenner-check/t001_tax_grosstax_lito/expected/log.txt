@@ -1,0 +1,198 @@
+1          options obs=100; /* cap input rows for the captured run */
+NOTE: Option OBS changed to 100.
+2
+3          /* Caller for CAPITA's TaxArray, GrossTax and Lito macros (Policy Modules/11 Tax.sas), with a small parameter and person dataset */
+4          %LET Duration = A ;
+5          %LET Year = 2019 ;
+6          %LET Quarter = Jun ;
+7
+8          %MACRO TaxArray( ) ;
+9
+10             * The size of these arrays are determined dynamically by the number of array elements read in
+11               and there is no limit to the number of tax parameters allowed ;
+12
+13             * This array holds all tax thresholds (that is all variables with a TaxThr prefix are assigned to this array) ;
+14
+15             ARRAY TaxThr{ * } TaxThr: ;     * Eg TaxThr1 is the first tax threshold at $18,200 for 2013/14 ;
+16
+17             * This array holds all tax rates (that is all variables with a TaxRate prefix are assigned to this array);
+18
+19             ARRAY TaxRate{ * } TaxRate: ;
+20
+21             * This array calculates cumulative tax up to current tax threshold. Eg, CumTax2  = CumTax1 + TaxRate1 * ( TaxThr2 - TaxThr1 ) ;
+22
+23             * This array holds all cumulative tax amounts ;
+24             ARRAY CumTax{ 10 } ;
+25
+26             IF _N_ = 1 THEN DO ;
+27
+28                 * Counts the number of TaxRate parameters in the TaxRate array ;
+29                 NumRates = DIM( TaxRate ) ;
+30
+31                 * Check number of array variables assigned are consistent in case unwanted variables with the same prefixes are also read in ;
+32                 IF NumRates NE DIM( TaxThr ) THEN PUT "ERROR: NUMBER OF TAX THRESHOLDS NOT EQUAL TO TAX RATES" ;
+33
+34                 * First cumulative tax amount is 0 ;
+35                 CumTax{ 1 } = 0 ;
+36
+37                 * Calculate remaining cumulative tax amounts ;
+38                 DO i = 2 TO NumRates ;
+39
+40                     CumTax{ i } = CumTax{ i - 1 } + TaxRate{ i - 1 } * ( TaxThr{ i } - TaxThr{ i - 1 } ) ;
+41
+42                 END ;
+43
+44                 * Initialise unused CumTax variables ;
+45                 DO i = NumRates + 1 TO 10 ;
+46
+47                     CumTax{ i } = 0 ;
+48
+49                 END ;
+50
+51             END ;
+52
+53             RETAIN CumTax: ;
+54
+55             DROP i ;
+56
+57         %MEND TaxArray ;
+58
+59         **********************************************************************************
+60         *   Macro:   GrossTax                                                            *
+61         *   Purpose: Calculates gross tax by applying marginal tax rates to taxable      *
+62         *            income.                                                             *
+63         *********************************************************************************;;
+64
+65         %MACRO GrossTax( psn ) ;
+66
+67             * If taxable income is less or equal to tax free threshold ;
+68
+69             IF TaxIncA&psn <= TaxThr1 THEN DO ;
+70
+71                 GrossIncTaxA&psn = 0 ;
+72
+73                 MTR&psn = 0 ;
+74
+75             END ;
+76
+77             * Else if taxable income is less or equal to top income threshold ;
+78
+79             ELSE IF TaxIncA&psn <= TaxThr{ NumTaxBrkt } THEN DO i = 1 TO NumTaxBrkt - 1 ;
+80
+81                 IF TaxThr{ i } < TaxIncA&psn <= TaxThr{ i + 1 } THEN DO ;
+82
+83                     GrossIncTaxA&psn = CumTax{ i } + TaxRate{ i } * ( TaxIncA&psn - TaxThr{ i } ) ;
+84
+85                     MTR&psn = TaxRate{ i } ;
+86
+87                 END ;
+88
+89             END ;
+90
+91             * Else if taxable income is greater than top income threshold ;
+92
+93             ELSE IF TaxIncA&psn > TaxThr{ NumTaxBrkt } THEN DO ;
+94
+95                 GrossIncTaxA&psn = CumTax{ NumTaxBrkt } + TaxRate{ NumTaxBrkt } * ( TaxIncA&psn - TaxThr{ NumTaxBrkt } ) ;
+96
+97                 MTR&psn = TaxRate{ NumTaxBrkt } ;
+98
+99             END ;
+100
+101        %MEND GrossTax ;
+102
+103        %MACRO Lito( psn ) ;
+104
+105
+106        */ IJP change from 2022 to 2020 as LITO increases after 2020 due to bring-forward */;
+107
+108        %IF ( &Duration = A AND ( &Year < 2020 ) )
+109        	OR ( &Duration = Q AND &Year < 2020)
+110        	OR ( &Duration = Q AND &Year = 2020 AND ( ( &Quarter = Mar ) OR ( &Quarter = Jun ) ) )
+111        	%THEN %DO ;
+112
+113
+114            * Else if taxable income is less than or equal to the Lito threshold ;
+115            IF TaxIncA&psn <= LitoThr1 THEN LitoA&psn = LitoMax ;
+116
+117            * Else if taxable income is greater than the Lito threshold ;
+118            ELSE IF TaxIncA&psn > LitoThr1 THEN LitoA&psn = MAX( 0 , LitoMax - LitoTpr1 * ( TaxIncA&psn - LitoThr1 ) ) ;
+119
+120            * Eligibility flag for Lito (Subsec 159N (1) of the ITAA 1936) ;
+121            IF LitoA&psn > 0 THEN LitoFlag&psn = 1 ;
+122        %END;
+123
+124
+125        %ELSE %DO;
+126
+127
+128            * Else if taxable income is less than or equal to the Lito threshold ;
+129            IF TaxIncA&psn <= LitoThr1 THEN LitoA&psn = LitoMax ;
+130
+131            * Else if taxable income is greater tham the Lito threshold ;
+132            ELSE IF TaxIncA&psn <= LitoThr2 THEN LitoA&psn = MAX( 0 , LitoMax - LitoTpr1 * ( TaxIncA&psn - LitoThr1 ) ) ;
+133
+134        	* Else if taxable income is greater than the Lito threshold ;
+135            ELSE IF TaxIncA&psn > LitoThr2 THEN LitoA&psn = MAX( 0 , LitoMax - LitoTpr2 * ( TaxIncA&psn - LitoThr2 )- LitoTpr1 * ( LitoThr2 - LitoThr1 ) ) ;
+136
+137            * Eligibility flag for Lito (Subsec 159N (1) of the ITAA 1936) ;
+138            IF LitoA&psn > 0 THEN LitoFlag&psn = 1 ;
+139
+140        %END ;
+141
+142        %MEND Lito ;
+143
+144        DATA Params ;
+145            TaxThr1 = 18200 ; TaxThr2 = 37000 ; TaxThr3 = 90000 ; TaxThr4 = 180000 ;
+146            TaxRate1 = 0.19 ; TaxRate2 = 0.325 ; TaxRate3 = 0.37 ; TaxRate4 = 0.45 ;
+147            NumTaxBrkt = 4 ;
+148            LitoMax = 445 ; LitoThr1 = 37000 ; LitoTpr1 = 0.015 ;
+149        RUN ;
+
+NOTE: The data set WORK.PARAMS has 1 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+150
+151        DATA Person ;
+152            INPUT PersonId TaxIncAr ;
+153            DATALINES ;
+162        ;
+163        RUN ;
+
+NOTE: The data set WORK.PERSON has 8 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+164
+165        DATA TaxCalc ;
+166            IF _N_ = 1 THEN SET Params ;
+167            SET Person ;
+168            %TaxArray
+169            %GrossTax( r )
+170            %Lito( r )
+171            KEEP PersonId TaxIncAr GrossIncTaxAr MTRr LitoAr ;
+172        RUN ;
+
+NOTE: There were 8 observations read from the data set WORK.PERSON.
+NOTE: There were 1 observations read from the data set WORK.PARAMS.
+NOTE: The data set WORK.TAXCALC has 8 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+173
+174        PROC PRINT DATA = TaxCalc NOOBS ;
+175        RUN ;
+
+NOTE: There were 8 observations read from the data set WORK.TAXCALC.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

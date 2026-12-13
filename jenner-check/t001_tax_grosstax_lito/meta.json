@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_tax_grosstax_lito",
+  "source_file": "Policy Modules/11 Tax.sas",
+  "source_blob_sha": "b73960f95a25432fa54c49975866dea36ea7cb63",
+  "source_commit": "c38321fe1ff645d70863026ad1f798b73553f215",
+  "notes": "TaxArray, GrossTax and Lito macros called from a DATA step with a small parameter set and eight taxable incomes"
+}
